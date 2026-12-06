@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1a73e8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Money Tracker</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#1d2433;--mute:#6b7488;--line:#e3e7f0;--brand:#1a73e8;--on-brand:#fff;--in:#12805c;--out:#c5303a;--warn:#b26a00;--chip:#eef2fa;--shadow:0 1px 3px rgba(20,30,60,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#10141c;--card:#1a2030;--ink:#e8ecf5;--mute:#97a1b8;--line:#2a3247;--brand:#6ea8ff;--on-brand:#0b1220;--in:#4cc9a0;--out:#ff7b84;--warn:#f0b04a;--chip:#252d42;--shadow:none}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}
+#app{display:flex;flex-direction:column;height:100%;max-width:640px;margin:0 auto;position:relative}
+header{display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 8px}
+header h1{font-size:20px;margin:0}
+#pill{font-size:12px;padding:4px 10px;border-radius:999px;background:var(--chip);color:var(--mute);border:0}
+#pill.bad{color:var(--out)} #pill.ok{color:var(--in)} #pill.wait{color:var(--warn)}
+main{flex:1;overflow:auto;padding:4px 16px 110px;-webkit-overflow-scrolling:touch}
+nav{position:absolute;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;background:none;padding:8px 0 6px;font-size:11px;color:var(--mute)}
+nav button b{display:block;font-size:20px;font-weight:400}
+nav button.on{color:var(--brand);font-weight:600}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:10px 0;box-shadow:var(--shadow);border:1px solid var(--line)}
+.card h3{margin:0 0 8px;font-size:13px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .l{min-width:0;flex:1}
+.row .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .s{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.amt{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.in{color:var(--in)} .out{color:var(--out)} .mute{color:var(--mute)} .warn{color:var(--warn)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big-btn{border:0;border-radius:14px;padding:16px 10px;font-size:17px;font-weight:700;color:#fff}
+.big-btn.in{background:var(--in);color:#fff}.big-btn.out{background:var(--out);color:#fff}
+.link{background:none;border:0;color:var(--brand);padding:6px 0;font-weight:600}
+.small{font-size:13px}
+.btn{border:1px solid var(--line);background:var(--chip);border-radius:10px;padding:8px 12px;font-weight:600}
+.btn.p{background:var(--brand);color:var(--on-brand);border-color:var(--brand)}
+.primary{width:100%;border:0;background:var(--brand);color:var(--on-brand);border-radius:12px;padding:14px;font-weight:700;font-size:17px;margin-top:16px}
+.danger{width:100%;border:0;background:none;color:var(--out);padding:12px;font-weight:600;margin-top:4px}
+.sec{width:100%;border:1px solid var(--line);background:var(--chip);border-radius:12px;padding:12px;font-weight:600;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:7px 12px;font-size:14px}
+.chip.on{background:var(--brand);color:var(--on-brand);border-color:var(--brand)}
+.chip.add{border-style:dashed;color:var(--brand)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{border:1px solid var(--line);background:var(--chip);border-radius:12px;padding:12px;font-weight:700}
+.seg button.on.in{background:var(--in);color:#fff;border-color:var(--in)}
+.seg button.on.out{background:var(--out);color:#fff;border-color:var(--out)}
+.lbl{display:block;margin:14px 0 6px;font-size:13px;color:var(--mute);font-weight:600}
+input,select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:11px 12px}
+input.big{font-size:28px;font-weight:700;padding:12px}
+.bs{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px}
+.cap{font-size:12px;color:var(--mute);margin-top:4px}
+#scrim{position:fixed;inset:0;background:rgba(10,15,30,.5);opacity:0;pointer-events:none;transition:.2s;z-index:20}
+#scrim.open{opacity:1;pointer-events:auto}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--bg);border-radius:20px 20px 0 0;max-height:92%;overflow:auto;transform:translateY(105%);transition:transform .22s;z-index:21;padding:6px 16px calc(env(safe-area-inset-bottom,0px) + 18px)}
+#sheet.open{transform:none}
+#sheet .top{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg);padding:12px 0 4px}
+#sheet .top h2{margin:0;font-size:18px}
+#sheet .x{border:0;background:var(--chip);border-radius:50%;width:34px;height:34px;font-size:18px}
+.bar{height:8px;border-radius:4px;background:var(--chip);overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;border-radius:4px}
+.bar i.o{background:var(--out)} .bar i.n{background:var(--in)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:40;opacity:0;pointer-events:none;transition:.2s;max-width:90%}
+#toast.on{opacity:1}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+#lock.on{display:flex}
+.dots{display:flex;gap:14px;margin:18px 0 24px;min-height:20px}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--brand)}
+.dots i.f{background:var(--brand)}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:12px}
+.pad button{height:64px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:24px}
+.empty{text-align:center;color:var(--mute);padding:24px 8px}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--mute);margin-right:4px}
+.grp{font-size:12px;color:var(--mute);font-weight:700;margin:14px 2px 4px}
+@media (min-width:800px){
+  #app{max-width:760px}
+  main{padding-bottom:90px}
+  #sheet{left:50%;right:auto;bottom:auto;top:50%;width:540px;max-width:92%;margin:0;max-height:88%;border-radius:20px;transform:translate(-50%,-46%);opacity:0;pointer-events:none;transition:transform .18s,opacity .18s}
+  #sheet.open{transform:translate(-50%,-50%);opacity:1;pointer-events:auto}
+  button,.row[data-act]{cursor:pointer}
+  .row[data-act]:hover{background:var(--chip)}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>Money Tracker</h1><button id="pill" data-act="sync-now">...</button></header>
+  <main id="main"></main>
+  <nav id="nav">
+    <button data-act="tab" data-v="home"><b>🏠</b>Home</button>
+    <button data-act="tab" data-v="history"><b>📒</b>History</button>
+    <button data-act="tab" data-v="reminders"><b>⏰</b>Reminders</button>
+    <button data-act="tab" data-v="reports"><b>📊</b>Reports</button>
+    <button data-act="tab" data-v="more"><b>⚙️</b>More</button>
+  </nav>
+</div>
+<div id="scrim" data-act="close-sheet"></div>
+<div id="sheet"><div class="top"><h2 id="sheetTitle"></h2><button class="x" data-act="close-sheet">✕</button></div><div id="sheetBody"></div></div>
+<div id="toast"></div>
+<div id="lock"><h2 style="margin:0">Money Tracker</h2><div class="mute small" id="lockMsg">Enter your PIN</div><div class="dots" id="dots"></div><div class="pad" id="pad"></div><button class="link" id="bioBtn" data-act="bio" style="display:none">Use fingerprint</button></div>
+
+<script src="logic.js"></script>
+<script>
+(function () {
+'use strict';
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var money = function (n) { return 'Rs ' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); };
+var num = function (v) { var n = Number(String(v == null ? '' : v).replace(/,/g, '').trim()); return isFinite(n) ? n : NaN; };
+var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
+function dlabel(ad) { return MT.bsLabel(ad) + (MT.bsWarning(ad) ? '*' : ''); }
+
+/* ------------------------------------------------------------ state */
+var KEY = 'mt_state_v1';
+function fresh() {
+  return {
+    v: 1, counter: 0,
+    settings: { url: '', token: '', pinHash: '', pinSalt: '', biometric: false, dailyCheck: true, dailyTime: '21:00', lastSync: '', lastAccount: '', setupDone: false, lastCheck: {} },
+    transactions: [], reminders: [], accounts: clone(MT.START_ACCOUNTS), categories: clone(MT.START_CATEGORIES),
+    dirty: { transactions: {}, reminders: {}, accounts: {}, categories: {} }
+  };
+}
+function load() {
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) { var s = JSON.parse(raw); var f = fresh(); s.settings = Object.assign(f.settings, s.settings || {}); s.dirty = Object.assign(f.dirty, s.dirty || {}); return Object.assign(f, s); }
+  } catch (e) { }
+  return fresh();
+}
+var S = load();
+var deferredInstall = null;
+var UI = { tab: 'home', hist: { type: 'all', account: '', q: '', limit: 100 }, rep: 'month', syncErr: '', syncErrors: [], syncing: false };
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save on this phone'); } }
+function markDirty(tb, key) { S.dirty[tb][key] = ++S.counter; }
+function pending() { return Object.keys(S.dirty).reduce(function (n, k) { return n + Object.keys(S.dirty[k]).length; }, 0); }
+function persist(opts) { save(); render(); if (!opts || !opts.noSync) scheduleSync(2500); }
+
+/* ------------------------------------------------------------ toast */
+var toastT;
+function toast(msg) { var t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('on'); }, 2400); }
+
+/* ------------------------------------------------------------ data helpers */
+function activeAccounts() { return S.accounts.filter(function (a) { return a.active !== 'No'; }); }
+function accByName(n) { return S.accounts.find(function (a) { return a.name === n; }); }
+function balanceOf(a) { return MT.accountBalance(S.transactions, a); }
+function catsFor(type, keep) {
+  var list = S.categories.filter(function (c) { return c.active !== 'No' && c.type === type && c.name !== MT.UNKNOWN && c.name !== MT.TRANSFER_IN && c.name !== MT.TRANSFER_OUT; }).map(function (c) { return c.name; });
+  if (keep && list.indexOf(keep) < 0) list.push(keep);
+  return list;
+}
+function buildTx(o) {
+  var b = MT.adToBs(o.dateAD), now = MT.nowIso();
+  return {
+    id: o.id || MT.uid('tx'), dateAD: o.dateAD, dateBS: MT.bsString(b), type: o.type, amount: MT.round2(o.amount),
+    category: o.category, account: o.account, person: o.person || '', note: o.note || '', status: 'Active',
+    created: o.created || now, updated: now, bsMonth: MT.bsMonthKey(b)
+  };
+}
+function putTx(t) {
+  t.updated = MT.nowIso();
+  var i = S.transactions.findIndex(function (x) { return x.id === t.id; });
+  if (i >= 0) S.transactions[i] = t; else S.transactions.push(t);
+  markDirty('transactions', t.id);
+}
+function putRem(r) {
+  r.updated = MT.nowIso();
+  var i = S.reminders.findIndex(function (x) { return x.id === r.id; });
+  if (i >= 0) S.reminders[i] = r; else S.reminders.push(r);
+  markDirty('reminders', r.id);
+}
+function putAcc(a) { var i = S.accounts.findIndex(function (x) { return x.id === a.id; }); if (i >= 0) S.accounts[i] = a; else S.accounts.push(a); markDirty('accounts', a.id); }
+function putCat(c) { var i = S.categories.findIndex(function (x) { return x.name === c.name; }); if (i >= 0) S.categories[i] = c; else S.categories.push(c); markDirty('categories', c.name); }
+
+/* ------------------------------------------------------------ BS date picker */
+function bsPicker(id, ad) {
+  var b = MT.adToBs(ad) || { y: MT.BS_VERIFIED_UNTIL, m: 1, d: 1 };
+  var ys = '';
+  for (var y = MT.BS_FIRST_YEAR; y <= MT.BS_LAST_YEAR; y++) ys += '<option' + (y === b.y ? ' selected' : '') + '>' + y + '</option>';
+  var ms = MT.BS_MONTHS.map(function (n, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === b.m ? ' selected' : '') + '>' + n + '</option>'; }).join('');
+  return '<div class="bs" id="' + id + '" data-d="' + b.d + '"><select data-bs="y">' + ys + '</select><select data-bs="m">' + ms + '</select><select data-bs="d"></select></div><div class="cap" id="' + id + '-cap"></div>';
+}
+function initBsPicker(id) {
+  var root = $('#' + id), ys = $('[data-bs=y]', root), ms = $('[data-bs=m]', root), ds = $('[data-bs=d]', root);
+  function fill(keep) {
+    var len = MT.bsMonthLength(+ys.value, +ms.value) || 30, h = '';
+    keep = Math.min(keep, len);
+    for (var d = 1; d <= len; d++) h += '<option' + (d === keep ? ' selected' : '') + '>' + d + '</option>';
+    ds.innerHTML = h; cap();
+  }
+  function cap() {
+    var ad = MT.bsToAd(+ys.value, +ms.value, +ds.value);
+    $('#' + id + '-cap').textContent = ad ? ('AD ' + ad + (+ys.value > MT.BS_VERIFIED_UNTIL ? '  (BS years after ' + MT.BS_VERIFIED_UNTIL + ' are not verified yet)' : '')) : '';
+  }
+  ys.addEventListener('change', function () { fill(+ds.value); });
+  ms.addEventListener('change', function () { fill(+ds.value); });
+  ds.addEventListener('change', cap);
+  fill(+root.getAttribute('data-d'));
+}
+function readBsPicker(id) {
+  var root = $('#' + id);
+  return MT.bsToAd(+$('[data-bs=y]', root).value, +$('[data-bs=m]', root).value, +$('[data-bs=d]', root).value);
+}
+
+/* ------------------------------------------------------------ sheet (modal) */
+function openSheet(title, html, mount) {
+  $('#sheetTitle').textContent = title; $('#sheetBody').innerHTML = html;
+  $('#sheet').classList.add('open'); $('#scrim').classList.add('open');
+  if (mount) mount();
+  $('#sheet').scrollTop = 0;
+}
+function closeSheet() { $('#sheet').classList.remove('open'); $('#scrim').classList.remove('open'); }
+function sheetOpen() { return $('#sheet').classList.contains('open'); }
+function accOptions(sel) {
+  return activeAccounts().map(function (a) { return '<option value="' + esc(a.name) + '"' + (a.name === sel ? ' selected' : '') + '>' + esc(a.name) + (a.holder ? ' (' + esc(a.holder) + ')' : '') + '</option>'; }).join('');
+}
+
+/* ------------------------------------------------------------ views */
+function sumTotals(from, to) { return MT.periodTotals(S.transactions, from, to); }
+function inOut(t) { return '<span class="in">+' + money(t.in).replace('Rs ', '') + '</span> · <span class="out">−' + money(t.out).replace('Rs ', '') + '</span>'; }
+function currentBsMonthKey() { return MT.bsMonthKey(MT.adToBs(MT.todayAd())); }
+function monthRange() {
+  var k = currentBsMonthKey(), r = k && MT.bsMonthRange(k);
+  if (r) return { from: r.from, to: r.to, label: MT.bsMonthLabel(k) };
+  var t = MT.todayAd(); return { from: t.slice(0, 8) + '01', to: t.slice(0, 8) + '31', label: 'This month' };
+}
+
+function viewHome() {
+  var today = MT.todayAd(), wk = MT.weekStart(today), mr = monthRange();
+  var accs = activeAccounts(), total = 0;
+  var accHtml = accs.map(function (a) {
+    var b = balanceOf(a); total += b;
+    var chk = S.settings.lastCheck[a.id];
+    return '<div class="row"><div class="l"><div class="t">' + esc(a.name) + '</div><div class="s">' + esc([a.holder, a.bank].filter(Boolean).join(' · ') || a.type) + (chk ? ' · checked ' + esc(MT.bsLabel(chk)) : '') + '</div></div>' +
+      '<div style="text-align:right"><div class="amt ' + (b < 0 ? 'out' : '') + '">' + money(b) + '</div><button class="link small" data-act="check" data-v="' + esc(a.id) + '">Update balance</button></div></div>';
+  }).join('');
+  var tD = sumTotals(today, today), tW = sumTotals(wk, today), tM = sumTotals(mr.from, mr.to);
+  var ns = MT.needsSorting(S.transactions), nsSum = ns.reduce(function (n, t) { return n + Number(t.amount); }, 0);
+  var due = S.reminders.filter(function (r) { return r.status === 'Open'; }).sort(function (a, b) { return a.dueAD < b.dueAD ? -1 : 1; }).slice(0, 3);
+  var h = '<div class="two" style="margin-top:8px"><button class="big-btn in" data-act="add" data-v="In">+ Money In</button><button class="big-btn out" data-act="add" data-v="Out">− Money Out</button></div>' +
+    '<div style="display:flex;justify-content:space-between"><button class="link" data-act="transfer">⇄ Move money between accounts</button></div>' +
+    '<div class="card"><h3>Balances</h3>' + (accHtml || '<div class="empty">No accounts yet. Add one in More.</div>') +
+    '<div class="row"><div class="l t">Total</div><div class="amt">' + money(total) + '</div></div></div>' +
+    '<div class="card"><h3>Money in / out</h3>' +
+    '<div class="row"><div class="l">Today</div><div class="amt">' + inOut(tD) + '</div></div>' +
+    '<div class="row"><div class="l">This week</div><div class="amt">' + inOut(tW) + '</div></div>' +
+    '<div class="row"><div class="l">' + esc(mr.label) + '</div><div class="amt">' + inOut(tM) + '</div></div></div>';
+  if (ns.length) h += '<div class="card"><h3>Needs sorting</h3><div class="row"><div class="l"><div class="t">' + ns.length + ' unknown expense' + (ns.length > 1 ? 's' : '') + '</div><div class="s">Total ' + money(nsSum) + '. Tap to give them a real category.</div></div><button class="btn" data-act="show-unknown">Sort</button></div></div>';
+  if (due.length) h += '<div class="card"><h3>Coming up</h3>' + due.map(remRow).join('') + '<button class="link" data-act="tab" data-v="reminders">See all reminders</button></div>';
+  return h;
+}
+
+function txRow(t) {
+  var tr = MT.isTransfer(t), cls = tr ? 'mute' : (t.type === 'In' ? 'in' : 'out'), sign = t.type === 'In' ? '+' : '−';
+  var sub = [t.person, t.note, t.account].filter(Boolean).join(' · ');
+  return '<div class="row" data-act="tx" data-v="' + esc(t.id) + '"><div class="l"><div class="t">' + esc(t.category) + (t.category === MT.UNKNOWN ? ' <span class="warn small">needs sorting</span>' : '') + '</div><div class="s">' + esc(sub) + '</div></div><div class="amt ' + cls + '">' + sign + money(t.amount).replace('Rs ', '') + '</div></div>';
+}
+
+function viewHistory() {
+  var H = UI.hist;
+  var chips = [['all', 'All'], ['In', 'In'], ['Out', 'Out'], ['unknown', 'Unknown'], ['transfer', 'Transfers']].map(function (c) { return '<button class="chip ' + (H.type === c[0] ? 'on' : '') + '" data-act="hist-type" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('');
+  var accSel = '<select id="h-acc" style="margin-top:8px"><option value="">All accounts</option>' + S.accounts.map(function (a) { return '<option value="' + esc(a.name) + '"' + (H.account === a.name ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + '</select>';
+  return '<div class="chips" style="margin-top:8px">' + chips + '</div>' + accSel +
+    '<input id="h-q" placeholder="Search person, note, category" value="' + esc(H.q) + '" style="margin-top:8px"><div id="histList"></div>';
+}
+function histList() {
+  var H = UI.hist, q = H.q.trim().toLowerCase();
+  var list = S.transactions.filter(function (t) {
+    if (!MT.isActive(t)) return false;
+    if (H.type === 'In' && (t.type !== 'In' || MT.isTransfer(t))) return false;
+    if (H.type === 'Out' && (t.type !== 'Out' || MT.isTransfer(t))) return false;
+    if (H.type === 'unknown' && t.category !== MT.UNKNOWN) return false;
+    if (H.type === 'transfer' && !MT.isTransfer(t)) return false;
+    if (H.account && t.account !== H.account) return false;
+    if (q && (t.person + ' ' + t.note + ' ' + t.category + ' ' + t.account).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  }).sort(function (a, b) { return a.dateAD === b.dateAD ? (a.created < b.created ? 1 : -1) : (a.dateAD < b.dateAD ? 1 : -1); });
+  var shown = list.slice(0, H.limit), h = '', last = '';
+  shown.forEach(function (t) {
+    if (t.dateAD !== last) { last = t.dateAD; h += '<div class="grp">' + esc(dlabel(t.dateAD)) + '</div>'; }
+    h += '<div class="card" style="margin:0 0 6px;padding:2px 14px">' + txRow(t) + '</div>';
+  });
+  if (!shown.length) h = '<div class="empty">Nothing here yet.</div>';
+  if (list.length > shown.length) h += '<button class="sec" data-act="hist-more">Show more (' + (list.length - shown.length) + ' older)</button>';
+  $('#histList').innerHTML = h;
+}
+
+function remRow(r) {
+  var overdue = r.dueAD < MT.todayAd();
+  var dir = r.direction === 'To Receive' ? '<span class="in">Receive</span>' : '<span class="out">Pay</span>';
+  return '<div class="row"><div class="l"><div class="t">' + esc(r.title) + '</div><div class="s">' + dir + (r.amount ? ' ' + money(r.amount) : '') + (r.person ? ' · ' + esc(r.person) : '') + ' · <span class="' + (overdue ? 'out' : '') + '">' + (overdue ? 'overdue ' : '') + esc(dlabel(r.dueAD)) + '</span>' + (r.repeat && r.repeat !== 'None' ? ' · ' + esc(r.repeat) : '') + '</div></div>' +
+    '<div style="display:flex;gap:6px"><button class="btn p" data-act="rem-done" data-v="' + esc(r.id) + '">Done</button><button class="btn" data-act="rem-edit" data-v="' + esc(r.id) + '">Edit</button></div></div>';
+}
+function viewReminders() {
+  var open = S.reminders.filter(function (r) { return r.status === 'Open'; }).sort(function (a, b) { return a.dueAD < b.dueAD ? -1 : 1; });
+  var done = S.reminders.filter(function (r) { return r.status === 'Done'; }).sort(function (a, b) { return a.dueAD < b.dueAD ? 1 : -1; }).slice(0, 8);
+  var h = '<button class="primary" style="margin-top:8px" data-act="rem-add">+ New reminder</button>';
+  h += '<div class="card"><h3>Open</h3>' + (open.length ? open.map(remRow).join('') : '<div class="empty">No open reminders.</div>') + '</div>';
+  if (done.length) h += '<div class="card"><h3>Recently done</h3>' + done.map(function (r) { return '<div class="row"><div class="l"><div class="t">' + esc(r.title) + '</div><div class="s">' + esc(dlabel(r.dueAD)) + (r.amount ? ' · ' + money(r.amount) : '') + '</div></div><span class="tag">done</span></div>'; }).join('') + '</div>';
+  return h;
+}
+
+function repRange() {
+  var t = MT.todayAd(), k = currentBsMonthKey(), mr = monthRange();
+  if (UI.rep === 'today') return { from: t, to: t, label: 'Today' };
+  if (UI.rep === 'week') return { from: MT.weekStart(t), to: t, label: 'This week' };
+  if (UI.rep === 'month') return { from: mr.from, to: mr.to, label: mr.label };
+  if (UI.rep === 'last' && k) {
+    var p = k.split('-').map(Number), y = p[0], m = p[1] - 1; if (m < 1) { m = 12; y--; }
+    var key = y + '-' + MT.pad(m), r = MT.bsMonthRange(key);
+    if (r) return { from: r.from, to: r.to, label: MT.bsMonthLabel(key) };
+  }
+  return { from: null, to: null, label: 'All time' };
+}
+function bars(rows, cls, max) {
+  return rows.map(function (r) { return '<div style="margin:8px 0"><div style="display:flex;justify-content:space-between"><span>' + esc(r.category) + '</span><span class="amt">' + money(r.total) + '</span></div><div class="bar"><i class="' + cls + '" style="width:' + Math.max(2, Math.round(r.total / max * 100)) + '%"></i></div></div>'; }).join('');
+}
+function viewReports() {
+  var R = repRange(), tot = sumTotals(R.from, R.to);
+  var outs = MT.categoryBreakdown(S.transactions, 'Out', R.from, R.to), ins = MT.categoryBreakdown(S.transactions, 'In', R.from, R.to);
+  var chips = [['today', 'Today'], ['week', 'Week'], ['month', 'This month'], ['last', 'Last month'], ['all', 'All']].map(function (c) { return '<button class="chip ' + (UI.rep === c[0] ? 'on' : '') + '" data-act="rep" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('');
+  var months = MT.byBsMonth(S.transactions).slice(0, 6);
+  var mmax = Math.max.apply(null, [1].concat(months.map(function (m) { return Math.max(m.in, m.out); })));
+  var h = '<div class="chips" style="margin:8px 0">' + chips + '</div>' +
+    '<div class="card"><h3>' + esc(R.label) + '</h3><div class="two"><div><div class="mute small">In</div><div class="amt in" style="font-size:20px">' + money(tot.in) + '</div></div><div><div class="mute small">Out</div><div class="amt out" style="font-size:20px">' + money(tot.out) + '</div></div></div><div class="row" style="margin-top:8px"><div class="l">Net</div><div class="amt ' + (tot.net < 0 ? 'out' : 'in') + '">' + money(tot.net) + '</div></div></div>' +
+    '<div class="card"><h3>Out by category</h3>' + (outs.length ? bars(outs, 'o', outs[0].total) : '<div class="empty">No expenses in this period.</div>') + '</div>' +
+    '<div class="card"><h3>In by category</h3>' + (ins.length ? bars(ins, 'n', ins[0].total) : '<div class="empty">No income in this period.</div>') + '</div>' +
+    '<div class="card"><h3>In vs Out by BS month</h3>' + (months.length ? months.map(function (m) {
+      return '<div style="margin:10px 0"><div style="display:flex;justify-content:space-between"><b>' + esc(MT.bsMonthLabel(m.month)) + '</b><span class="small">' + inOut(m) + '</span></div><div class="bar"><i class="n" style="width:' + Math.max(2, Math.round(m.in / mmax * 100)) + '%"></i></div><div class="bar"><i class="o" style="width:' + Math.max(2, Math.round(m.out / mmax * 100)) + '%"></i></div></div>';
+    }).join('') : '<div class="empty">No data yet.</div>') + '</div>' +
+    '<div class="mute small" style="padding:0 4px">Transfers between your own accounts are not counted as income or expense.</div>';
+  return h;
+}
+
+function viewMore() {
+  var s = S.settings, last = s.lastSync ? new Date(s.lastSync).toLocaleString() : 'never';
+  var errs = UI.syncErrors.length ? '<div class="small out" style="margin-top:6px">' + UI.syncErrors.length + ' item(s) rejected by the Sheet: ' + esc(UI.syncErrors.slice(0, 3).map(function (e) { return e.error; }).join('; ')) + '</div>' : '';
+  var hasBio = !!(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.BiometricAuth);
+  var accRows = S.accounts.map(function (a) { return '<div class="row"><div class="l"><div class="t">' + esc(a.name) + (a.active === 'No' ? ' <span class="tag">hidden</span>' : '') + '</div><div class="s">' + esc([a.type, a.holder, a.bank, a.last4 ? '…' + a.last4 : ''].filter(Boolean).join(' · ')) + '</div></div><button class="btn" data-act="acc-edit" data-v="' + esc(a.id) + '">Edit</button></div>'; }).join('');
+  var catRows = S.categories.filter(function (c) { return c.name !== MT.TRANSFER_IN && c.name !== MT.TRANSFER_OUT; }).map(function (c) { return '<div class="row"><div class="l"><span class="' + (c.type === 'In' ? 'in' : 'out') + '">' + c.type + '</span> · ' + esc(c.name) + (c.active === 'No' ? ' <span class="tag">hidden</span>' : '') + '</div><button class="btn" data-act="cat-toggle" data-v="' + esc(c.name) + '">' + (c.active === 'No' ? 'Show' : 'Hide') + '</button></div>'; }).join('');
+  return (deferredInstall ? '<div class="card"><h3>Install</h3><div class="row"><div class="l"><div class="t">Install on this computer</div><div class="s">Opens like a normal app and keeps working offline</div></div><button class="btn p" data-act="install">Install</button></div></div>' : '') + '<div class="card"><h3>Google Sheet sync</h3>' +
+    '<label class="lbl" style="margin-top:0">Web app link</label><input id="m-url" value="' + esc(s.url) + '" placeholder="https://script.google.com/macros/s/.../exec" autocapitalize="off" autocomplete="off">' +
+    '<label class="lbl">Token</label><input id="m-token" type="password" value="' + esc(s.token) + '" autocomplete="off">' +
+    '<button class="sec" data-act="save-conn">Save and sync now</button>' +
+    '<div class="small mute" style="margin-top:8px">Last sync: ' + esc(last) + ' · Waiting to upload: ' + pending() + '</div>' + (UI.syncErr ? '<div class="small out">' + esc(UI.syncErr) + '</div>' : '') + errs + '</div>' +
+    '<div class="card"><h3>Security</h3><div class="row"><div class="l"><div class="t">PIN lock</div><div class="s">' + (s.pinHash ? 'On' : 'Off') + '</div></div><div style="display:flex;gap:6px"><button class="btn" data-act="pin-set">' + (s.pinHash ? 'Change' : 'Set PIN') + '</button>' + (s.pinHash ? '<button class="btn" data-act="pin-off">Turn off</button>' : '') + '</div></div>' +
+    (hasBio && s.pinHash ? '<div class="row"><div class="l"><div class="t">Fingerprint</div><div class="s">Open with fingerprint, PIN as backup</div></div><button class="btn ' + (s.biometric ? 'p' : '') + '" data-act="bio-toggle">' + (s.biometric ? 'On' : 'Off') + '</button></div>' : '') + '</div>' +
+    '<div class="card"><h3>Reminders</h3><div class="row"><div class="l"><div class="t">Daily balance check</div><div class="s">A notification asking you to update your balances</div></div><button class="btn ' + (s.dailyCheck ? 'p' : '') + '" data-act="daily-toggle">' + (s.dailyCheck ? 'On' : 'Off') + '</button></div>' +
+    '<label class="lbl">Time</label><input id="m-time" type="time" value="' + esc(s.dailyTime) + '"></div>' +
+    '<div class="card"><h3>Accounts</h3>' + accRows + '<button class="sec" data-act="acc-add">+ Add account</button></div>' +
+    '<div class="card"><h3>Categories</h3>' + catRows + '<button class="sec" data-act="cat-add">+ Add category</button></div>' +
+    '<div class="card"><h3>About</h3><div class="small mute">Money Tracker v1. Entries are saved on this phone first and uploaded to your Google Sheet when online. BS dates after ' + MT.BS_VERIFIED_UNTIL + ' are marked * until verified.</div>' +
+    '<button class="danger" data-act="reset">Erase data on this phone</button><div class="small mute">Your Google Sheet keeps its copy. Reconnect to load it back.</div></div>';
+}
+
+var VIEWS = { home: viewHome, history: viewHistory, reminders: viewReminders, reports: viewReports, more: viewMore };
+function render() {
+  var main = $('#main'), keep = main.scrollTop;
+  main.innerHTML = VIEWS[UI.tab]();
+  if (UI.tab === 'history') histList();
+  main.scrollTop = keep;
+  Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === UI.tab); });
+  setPill();
+}
+function setPill() {
+  var p = $('#pill'), n = pending(), s = S.settings;
+  p.className = '';
+  if (UI.syncing) { p.textContent = 'Syncing…'; p.classList.add('wait'); }
+  else if (!s.url || !s.token) { p.textContent = 'Offline only'; p.classList.add('wait'); }
+  else if (UI.syncErr) { p.textContent = n ? n + ' waiting' : 'Sync problem'; p.classList.add('bad'); }
+  else if (n) { p.textContent = n + ' waiting'; p.classList.add('wait'); }
+  else { p.textContent = '✓ Saved to Sheet'; p.classList.add('ok'); }
+}
+
+/* ------------------------------------------------------------ entry (add/edit) */
+var E = null;
+function readEntry() {
+  E.amount = $('#e-amt').value; E.account = $('#e-acc').value; E.ad = readBsPicker('e-date') || E.ad;
+  E.person = $('#e-person').value; E.note = $('#e-note').value;
+}
+function entryHtml() {
+  var cats = catsFor(E.type, E.category);
+  return '<div class="seg"><button class="' + (E.type === 'In' ? 'on in' : '') + '" data-act="e-type" data-v="In">Money In</button><button class="' + (E.type === 'Out' ? 'on out' : '') + '" data-act="e-type" data-v="Out">Money Out</button></div>' +
+    '<label class="lbl">Amount (NPR)</label><input id="e-amt" class="big" inputmode="decimal" placeholder="0" value="' + esc(E.amount) + '" autocomplete="off">' +
+    '<label class="lbl">Category</label><div class="chips">' + cats.map(function (c) { return '<button class="chip ' + (c === E.category ? 'on' : '') + '" data-act="e-cat" data-v="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '<button class="chip add" data-act="e-newcat">+ New</button></div>' +
+    '<label class="lbl">Account</label><select id="e-acc">' + accOptions(E.account) + '</select>' +
+    '<label class="lbl">Date (BS)</label>' + bsPicker('e-date', E.ad) +
+    '<label class="lbl">Person (optional)</label><input id="e-person" value="' + esc(E.person) + '" autocomplete="off">' +
+    '<label class="lbl">Note (optional)</label><input id="e-note" value="' + esc(E.note) + '" autocomplete="off">' +
+    '<button class="primary" data-act="e-save">Save</button>' + (E.id ? '<button class="danger" data-act="e-del">Delete this entry</button>' : '');
+}
+function drawEntry() { $('#sheetBody').innerHTML = entryHtml(); initBsPicker('e-date'); }
+function openEntry(id, preset) {
+  var t = id ? S.transactions.find(function (x) { return x.id === id; }) : null;
+  preset = preset || {};
+  if (t) E = { id: t.id, created: t.created, type: t.type, amount: String(t.amount), category: t.category, account: t.account, ad: t.dateAD, person: t.person, note: t.note };
+  else E = { id: '', type: preset.type || 'Out', amount: preset.amount ? String(preset.amount) : '', category: preset.category || '', account: preset.account || S.settings.lastAccount || (activeAccounts()[0] || {}).name || '', ad: MT.todayAd(), person: '', note: preset.note || '' };
+  openSheet(t ? 'Edit entry' : (E.type === 'In' ? 'Money In' : 'Money Out'), entryHtml(), function () { initBsPicker('e-date'); if (!t) setTimeout(function () { var a = $('#e-amt'); a && a.focus(); }, 250); });
+}
+function saveEntry() {
+  readEntry();
+  var amt = num(E.amount);
+  if (!(amt > 0)) return toast('Enter the amount');
+  if (!E.category) return toast('Pick a category');
+  if (!E.account) return toast('Pick an account');
+  if (!E.ad) return toast('That date is not valid');
+  putTx(buildTx({ id: E.id, created: E.created, dateAD: E.ad, type: E.type, amount: amt, category: E.category, account: E.account, person: E.person.trim(), note: E.note.trim() }));
+  S.settings.lastAccount = E.account;
+  closeSheet(); persist(); toast('Saved');
+}
+
+/* ------------------------------------------------------------ transfer */
+function openTransfer() {
+  var accs = activeAccounts();
+  if (accs.length < 2) return toast('You need two accounts to move money');
+  var opts = function (sel) { return accs.map(function (a) { return '<option value="' + esc(a.name) + '"' + (a.name === sel ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join(''); };
+  openSheet('Move money', '<label class="lbl" style="margin-top:0">From</label><select id="t-from">' + opts(accs[0].name) + '</select>' +
+    '<label class="lbl">To</label><select id="t-to">' + opts(accs[1].name) + '</select>' +
+    '<label class="lbl">Amount (NPR)</label><input id="t-amt" class="big" inputmode="decimal" placeholder="0" autocomplete="off">' +
+    '<label class="lbl">Date (BS)</label>' + bsPicker('t-date', MT.todayAd()) +
+    '<label class="lbl">Note (optional)</label><input id="t-note" autocomplete="off">' +
+    '<div class="small mute" style="margin-top:8px">This is not counted as income or expense.</div><button class="primary" data-act="t-save">Move money</button>', function () { initBsPicker('t-date'); });
+}
+function saveTransfer() {
+  var from = $('#t-from').value, to = $('#t-to').value, amt = num($('#t-amt').value), ad = readBsPicker('t-date'), note = $('#t-note').value.trim();
+  if (from === to) return toast('Pick two different accounts');
+  if (!(amt > 0)) return toast('Enter the amount');
+  if (!ad) return toast('That date is not valid');
+  var key = MT.uid('tr');
+  putTx(buildTx({ id: key + '-o', dateAD: ad, type: 'Out', amount: amt, category: MT.TRANSFER_OUT, account: from, note: ('To ' + to + (note ? ': ' + note : '')) }));
+  putTx(buildTx({ id: key + '-i', dateAD: ad, type: 'In', amount: amt, category: MT.TRANSFER_IN, account: to, note: ('From ' + from + (note ? ': ' + note : '')) }));
+  closeSheet(); persist(); toast('Moved ' + money(amt));
+}
+function deleteTransfer(id) {
+  var base = id.replace(/-[oi]$/, '');
+  if (!confirm('Delete this transfer? Both sides will be removed.')) return;
+  [base + '-o', base + '-i'].forEach(function (i) { var t = S.transactions.find(function (x) { return x.id === i; }); if (t) { t.status = 'Deleted'; putTx(t); } });
+  persist(); toast('Transfer deleted');
+}
+
+/* ------------------------------------------------------------ balance check */
+function openCheck(accId) {
+  var a = S.accounts.find(function (x) { return x.id === accId; });
+  if (!a) return;
+  var expected = balanceOf(a);
+  openSheet('Update balance: ' + a.name,
+    '<div class="card"><div class="mute small">The app expects</div><div class="amt" style="font-size:24px">' + money(expected) + '</div></div>' +
+    '<label class="lbl">What do you really have now? (NPR)</label><input id="c-amt" class="big" inputmode="decimal" placeholder="0" autocomplete="off">' +
+    '<button class="primary" data-act="c-go" data-v="' + esc(a.id) + '">Check</button>',
+    function () { setTimeout(function () { var i = $('#c-amt'); if (i) i.focus(); }, 250); });
+}
+function runCheck(accId) {
+  var a = S.accounts.find(function (x) { return x.id === accId; }), actual = num($('#c-amt').value);
+  if (!(actual >= 0) && !(actual < 0)) return toast('Enter the real balance');
+  var expected = balanceOf(a), plan = MT.planBalanceCheck(expected, actual);
+  S.settings.lastCheck[a.id] = MT.todayAd();
+  if (plan.kind === 'match') { closeSheet(); persist({ noSync: true }); return toast('Matches. All good.'); }
+  if (plan.kind === 'missing') {
+    $('#sheetTitle').textContent = 'Money is missing';
+    $('#sheetBody').innerHTML = '<div class="card"><div class="amt out" style="font-size:24px">' + money(plan.diff) + ' less</div><div class="small mute" style="margin-top:6px">Expected ' + money(expected) + ', you have ' + money(actual) + '.</div></div>' +
+      '<div>Save the difference as an <b>Unknown Expense</b> on ' + esc(a.name) + '? You can sort it into a real category later.</div>' +
+      '<button class="primary" data-act="c-unknown" data-v="' + esc(a.id) + '" data-d="' + plan.diff + '" data-e="' + expected + '" data-a="' + actual + '">Save as Unknown Expense</button><button class="sec" data-act="close-sheet">Not now</button>';
+    persist({ noSync: true }); return;
+  }
+  $('#sheetTitle').textContent = 'More than expected';
+  $('#sheetBody').innerHTML = '<div class="card"><div class="amt in" style="font-size:24px">' + money(plan.diff) + ' more</div><div class="small mute" style="margin-top:6px">Expected ' + money(expected) + ', you have ' + money(actual) + '.</div></div>' +
+    '<div>You may have missed an income entry, or entered an expense too high.</div>' +
+    '<button class="primary" data-act="c-income" data-v="' + esc(a.id) + '" data-d="' + plan.diff + '">Add income entry</button>' +
+    '<button class="sec" data-act="c-fix" data-v="' + esc(a.id) + '">Fix an entry</button><button class="sec" data-act="close-sheet">Skip</button>';
+  persist({ noSync: true });
+}
+function saveUnknown(el) {
+  var a = S.accounts.find(function (x) { return x.id === el.getAttribute('data-v'); });
+  var d = Number(el.getAttribute('data-d')), e = Number(el.getAttribute('data-e')), act = Number(el.getAttribute('data-a'));
+  putTx(buildTx({ dateAD: MT.todayAd(), type: 'Out', amount: d, category: MT.UNKNOWN, account: a.name, note: 'Balance check: expected ' + e + ', actual ' + act }));
+  closeSheet(); persist(); toast(money(d) + ' saved as Unknown Expense');
+}
+
+/* ------------------------------------------------------------ reminders */
+var RM = null;
+function remFormHtml() {
+  var sel = function (id, opts, v) { return '<select id="' + id + '">' + opts.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>'; };
+  return '<label class="lbl" style="margin-top:0">What is it for?</label><input id="r-title" value="' + esc(RM.title) + '" placeholder="e.g. Sukha Maya payment, Room rent" autocomplete="off">' +
+    '<div class="two"><div><label class="lbl">Type</label>' + sel('r-kind', ['Payment', 'Prepare Bill', 'Follow-up'], RM.kind) + '</div><div><label class="lbl">Direction</label>' + sel('r-dir', ['To Receive', 'To Pay'], RM.direction) + '</div></div>' +
+    '<label class="lbl">Amount (optional)</label><input id="r-amt" inputmode="decimal" value="' + esc(RM.amount) + '" autocomplete="off">' +
+    '<label class="lbl">Due date (BS)</label>' + bsPicker('r-date', RM.ad) +
+    '<label class="lbl">Repeat</label>' + sel('r-rep', ['None', 'Weekly', 'Monthly'], RM.repeat) +
+    '<label class="lbl">Person (optional)</label><input id="r-person" value="' + esc(RM.person) + '" autocomplete="off">' +
+    '<label class="lbl">Note (optional)</label><input id="r-note" value="' + esc(RM.note) + '" autocomplete="off">' +
+    '<button class="primary" data-act="r-save">Save reminder</button>' + (RM.id ? '<button class="danger" data-act="r-cancel">Cancel this reminder</button>' : '');
+}
+function openRemForm(id) {
+  var r = id ? S.reminders.find(function (x) { return x.id === id; }) : null;
+  RM = r ? { id: r.id, created: r.created, title: r.title, kind: r.kind, direction: r.direction, amount: r.amount == null ? '' : String(r.amount), ad: r.dueAD, repeat: r.repeat || 'None', person: r.person, note: r.note }
+    : { id: '', title: '', kind: 'Payment', direction: 'To Receive', amount: '', ad: MT.todayAd(), repeat: 'None', person: '', note: '' };
+  openSheet(r ? 'Edit reminder' : 'New reminder', remFormHtml(), function () { initBsPicker('r-date'); });
+}
+function saveReminder() {
+  var title = $('#r-title').value.trim(), ad = readBsPicker('r-date'), amtRaw = $('#r-amt').value.trim(), amt = amtRaw === '' ? null : num(amtRaw);
+  if (!title) return toast('Write what it is for');
+  if (!ad) return toast('That date is not valid');
+  if (amt !== null && !(amt >= 0)) return toast('Amount is not a number');
+  var b = MT.adToBs(ad), now = MT.nowIso();
+  putRem({ id: RM.id || MT.uid('rem'), title: title, kind: $('#r-kind').value, direction: $('#r-dir').value, amount: amt, dueAD: ad, dueBS: MT.bsString(b), repeat: $('#r-rep').value, person: $('#r-person').value.trim(), note: $('#r-note').value.trim(), status: 'Open', linkedEntry: '', created: RM.created || now });
+  closeSheet(); persist(); scheduleNotifications(); toast('Reminder saved');
+}
+var RD = null;
+function openRemDone(id) {
+  var r = S.reminders.find(function (x) { return x.id === id; });
+  var type = r.direction === 'To Receive' ? 'In' : 'Out';
+  var cats = catsFor(type), def = r.direction === 'To Receive' ? 'Client Payment' : 'Other';
+  RD = { id: id, record: r.kind === 'Payment', type: type, category: cats.indexOf(def) >= 0 ? def : (cats[0] || ''), account: S.settings.lastAccount || (activeAccounts()[0] || {}).name };
+  drawRemDone(r);
+}
+function drawRemDone(r) {
+  r = r || S.reminders.find(function (x) { return x.id === RD.id; });
+  var cats = catsFor(RD.type);
+  var html = '<div class="card"><div class="t">' + esc(r.title) + '</div><div class="small mute">' + (r.direction === 'To Receive' ? 'Receive' : 'Pay') + (r.amount ? ' ' + money(r.amount) : '') + ' · ' + esc(dlabel(r.dueAD)) + '</div></div>' +
+    '<div class="seg"><button class="' + (RD.record ? 'on in' : '') + '" data-act="rd-rec" data-v="1">Record the money</button><button class="' + (!RD.record ? 'on out' : '') + '" data-act="rd-rec" data-v="0">Just mark done</button></div>';
+  if (RD.record) {
+    html += '<label class="lbl">Amount (NPR)</label><input id="d-amt" class="big" inputmode="decimal" value="' + esc(RD.amount != null ? RD.amount : (r.amount == null ? '' : r.amount)) + '" autocomplete="off">' +
+      '<label class="lbl">Category</label><div class="chips">' + cats.map(function (c) { return '<button class="chip ' + (c === RD.category ? 'on' : '') + '" data-act="rd-cat" data-v="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' +
+      '<label class="lbl">Account</label><select id="d-acc">' + accOptions(RD.account) + '</select>' +
+      '<label class="lbl">Date (BS)</label>' + bsPicker('d-date', RD.ad || MT.todayAd());
+  }
+  html += '<button class="primary" data-act="rd-go">Done</button>';
+  openSheet('Mark done', html, function () { if (RD.record) initBsPicker('d-date'); });
+}
+function readRemDone() { if (RD.record) { RD.amount = $('#d-amt').value; RD.account = $('#d-acc').value; RD.ad = readBsPicker('d-date') || RD.ad; } }
+function finishRemDone() {
+  readRemDone();
+  var r = S.reminders.find(function (x) { return x.id === RD.id; }), linked = '';
+  if (RD.record) {
+    var amt = num(RD.amount);
+    if (!(amt > 0)) return toast('Enter the amount');
+    if (!RD.category) return toast('Pick a category');
+    var t = buildTx({ dateAD: RD.ad || MT.todayAd(), type: RD.type, amount: amt, category: RD.category, account: RD.account, person: r.person, note: r.title });
+    putTx(t); linked = t.id; S.settings.lastAccount = RD.account;
+  }
+  r.status = 'Done'; r.linkedEntry = linked; putRem(r);
+  var nd = MT.nextDue(r.dueAD, r.repeat);
+  if (nd) {
+    var b = MT.adToBs(nd), now = MT.nowIso();
+    putRem({ id: MT.uid('rem'), title: r.title, kind: r.kind, direction: r.direction, amount: r.amount, dueAD: nd, dueBS: MT.bsString(b), repeat: r.repeat, person: r.person, note: r.note, status: 'Open', linkedEntry: '', created: now });
+  }
+  closeSheet(); persist(); scheduleNotifications(); toast(nd ? 'Done. Next one: ' + dlabel(nd) : 'Done');
+}
+
+/* ------------------------------------------------------------ accounts and categories */
+function openAccForm(id) {
+  var a = id ? S.accounts.find(function (x) { return x.id === id; }) : { id: '', name: '', type: 'Cash', holder: '', bank: '', last4: '', opening: 0, active: 'Yes' };
+  var types = ['Cash', 'Bank', 'Wallet'].map(function (t) { return '<option' + (t === a.type ? ' selected' : '') + '>' + t + '</option>'; }).join('');
+  openSheet(id ? 'Edit account' : 'New account',
+    '<label class="lbl" style="margin-top:0">Name</label><input id="a-name" value="' + esc(a.name) + '" ' + (id ? 'disabled' : '') + ' placeholder="e.g. Nabil Bank" autocomplete="off">' + (id ? '<div class="cap">The name cannot change after the account is created.</div>' : '') +
+    '<label class="lbl">Type</label><select id="a-type">' + types + '</select>' +
+    '<label class="lbl">Account holder name</label><input id="a-holder" value="' + esc(a.holder) + '" autocomplete="off">' +
+    '<label class="lbl">Bank or wallet</label><input id="a-bank" value="' + esc(a.bank) + '" placeholder="e.g. Nabil Bank, eSewa" autocomplete="off">' +
+    '<label class="lbl">Last 4 digits (optional)</label><input id="a-l4" maxlength="4" inputmode="numeric" value="' + esc(a.last4) + '" autocomplete="off">' +
+    '<label class="lbl">Show on Home</label><select id="a-active"><option value="Yes"' + (a.active !== 'No' ? ' selected' : '') + '>Yes</option><option value="No"' + (a.active === 'No' ? ' selected' : '') + '>No (hide)</option></select>' +
+    '<button class="primary" data-act="a-save" data-v="' + esc(id || '') + '">Save</button>');
+}
+function saveAcc(id) {
+  var old = id ? S.accounts.find(function (x) { return x.id === id; }) : null;
+  var name = old ? old.name : $('#a-name').value.trim();
+  if (!name) return toast('Give the account a name');
+  if (!old && accByName(name)) return toast('That name is already used');
+  putAcc({ id: old ? old.id : MT.uid('acc'), name: name, type: $('#a-type').value, holder: $('#a-holder').value.trim(), bank: $('#a-bank').value.trim(), last4: $('#a-l4').value.replace(/\D/g, '').slice(-4), opening: old ? old.opening : 0, active: $('#a-active').value });
+  closeSheet(); persist(); toast('Account saved');
+}
+function addCategory(type, then) {
+  var name = (prompt('New ' + (type === 'In' ? 'income' : 'expense') + ' category name') || '').trim();
+  if (!name) return;
+  var ex = S.categories.find(function (c) { return c.name.toLowerCase() === name.toLowerCase(); });
+  if (ex) { if (ex.active === 'No') { ex.active = 'Yes'; putCat(ex); } name = ex.name; }
+  else putCat({ name: name, type: type, active: 'Yes' });
+  save(); then && then(name);
+}
+
+/* ------------------------------------------------------------ first-run setup */
+function openSetup() {
+  var accs = activeAccounts();
+  openSheet('Starting balances',
+    '<div class="small mute">Type what you have right now in each account. The app starts counting from here.</div>' +
+    accs.map(function (a) { return '<label class="lbl">' + esc(a.name) + (a.holder ? ' (' + esc(a.holder) + ')' : '') + '</label><input class="sb" data-id="' + esc(a.id) + '" inputmode="decimal" placeholder="0" autocomplete="off">'; }).join('') +
+    '<button class="primary" data-act="setup-save">Start</button><button class="sec" data-act="setup-skip">Skip for now</button>');
+}
+function saveSetup() {
+  var any = false;
+  Array.prototype.forEach.call(document.querySelectorAll('.sb'), function (inp) {
+    var v = inp.value.trim(); if (v === '') return;
+    var n = num(v); if (!isFinite(n)) return;
+    var a = S.accounts.find(function (x) { return x.id === inp.getAttribute('data-id'); });
+    var withZero = Object.assign({}, a, { opening: 0 });
+    a.opening = MT.round2(n - MT.accountBalance(S.transactions, withZero)); putAcc(a); any = true;
+  });
+  S.settings.setupDone = true; closeSheet(); persist(); toast(any ? 'Starting balances saved' : 'You can set them later in More');
+}
+function openWelcome() {
+  openSheet('Welcome',
+    '<div class="card"><div class="t">Already use Money Tracker on another device?</div><div class="small mute" style="margin-top:4px">Connect the same Google Sheet and everything appears here, with your balances.</div><button class="primary" data-act="w-connect">Connect my Google Sheet</button></div>' +
+    '<div class="card"><div class="t">New here?</div><div class="small mute" style="margin-top:4px">Start fresh and type your starting balances.</div><button class="sec" data-act="w-new">Start fresh</button></div>');
+}
+function maybeSetup() {
+  if (S.settings.setupDone) return;
+  if (S.transactions.length || S.accounts.some(function (a) { return Number(a.opening) !== 0; })) { S.settings.setupDone = true; save(); return; }
+  if (sheetOpen()) return;
+  if (S.settings.url && S.settings.token && !S.settings.lastSync) return; // wait for the first sync before asking for balances
+  if (S.settings.url && S.settings.token) openSetup(); else openWelcome();
+}
+
+/* ------------------------------------------------------------ sync */
+var syncTimer = null;
+function scheduleSync(ms) { clearTimeout(syncTimer); syncTimer = setTimeout(function () { sync(true); }, ms || 2500); }
+function api(action, payload) {
+  return fetch(S.settings.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: S.settings.token, action: action, payload: payload || {} }) })
+    .then(function (r) { return r.text(); })
+    .then(function (txt) {
+      var d; try { d = JSON.parse(txt); } catch (e) { throw new Error('The link did not answer like the Money Tracker script. Check the web app link.'); }
+      if (!d.ok) throw new Error(d.error === 'unauthorized' ? 'Wrong token' : (d.error || 'Sheet error'));
+      return d;
+    });
+}
+var KEYS = { transactions: 'id', reminders: 'id', accounts: 'id', categories: 'name' };
+function normalize(tb, o) {
+  if (tb === 'transactions') { o.amount = Number(o.amount) || 0; if (!o.status) o.status = 'Active'; }
+  if (tb === 'reminders') { o.amount = (o.amount === null || o.amount === '' || o.amount === undefined) ? null : Number(o.amount); if (!o.status) o.status = 'Open'; if (!o.repeat) o.repeat = 'None'; }
+  if (tb === 'accounts') { o.opening = Number(o.opening) || 0; if (!o.active) o.active = 'Yes'; }
+  if (tb === 'categories') { if (!o.active) o.active = 'Yes'; }
+  return o;
+}
+function sync(silent) {
+  if (UI.syncing) return Promise.resolve();
+  if (!S.settings.url || !S.settings.token) { if (!silent) toast('Add the web app link and token in More'); return Promise.resolve(); }
+  if (navigator.onLine === false) { if (!silent) toast('No internet. Saved on this phone.'); UI.syncErr = ''; setPill(); return Promise.resolve(); }
+  UI.syncing = true; setPill();
+  var sent = {}, payload = {}, any = false;
+  Object.keys(KEYS).forEach(function (tb) {
+    var k = KEYS[tb], ids = Object.keys(S.dirty[tb]);
+    if (!ids.length) return;
+    payload[tb] = S[tb].filter(function (x) { return S.dirty[tb][x[k]]; }).map(function (x) { return Object.assign({}, x); });
+    sent[tb] = {}; ids.forEach(function (i) { sent[tb][i] = S.dirty[tb][i]; }); any = true;
+  });
+  var step = any ? api('push', payload).then(function (res) {
+    var bad = {}; UI.syncErrors = res.errors || []; UI.syncErrors.forEach(function (e) { bad[e.id] = true; });
+    Object.keys(sent).forEach(function (tb) { Object.keys(sent[tb]).forEach(function (id) { if (!bad[id] && S.dirty[tb][id] === sent[tb][id]) delete S.dirty[tb][id]; }); });
+  }) : Promise.resolve();
+  return step.then(function () { return api('pull'); }).then(function (pulled) {
+    Object.keys(KEYS).forEach(function (tb) {
+      if (!Array.isArray(pulled[tb])) return;
+      var keep = (tb === 'accounts' || tb === 'categories'), k = KEYS[tb];
+      var remote = pulled[tb].map(function (o) { return normalize(tb, o); });
+      S[tb] = MT.mergeTable(S[tb], remote, k, S.dirty[tb], keep);
+      if (keep) { // anything the Sheet is missing gets uploaded on the next sync
+        var have = {}; remote.forEach(function (r) { have[r[k]] = true; });
+        S[tb].forEach(function (x) { if (!have[x[k]] && !S.dirty[tb][x[k]]) markDirty(tb, x[k]); });
+      }
+    });
+    S.settings.lastSync = MT.nowIso(); UI.syncErr = ''; save();
+    if (!silent) toast('Synced');
+  }).catch(function (e) {
+    UI.syncErr = String(e.message || e); if (!silent) toast(UI.syncErr);
+  }).then(function () {
+    UI.syncing = false; render(); maybeSetup(); scheduleNotifications();
+    if (!UI.syncErr && pending() > 0 && sent && !any) scheduleSync(800); // upload anything the Sheet was missing
+  });
+}
+
+/* ------------------------------------------------------------ notifications */
+var notifT;
+function scheduleNotifications() { clearTimeout(notifT); notifT = setTimeout(doNotifications, 600); }
+function doNotifications() {
+  var LN = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.LocalNotifications;
+  if (!LN) return;
+  LN.checkPermissions().then(function (p) { return p.display === 'granted' ? p : LN.requestPermissions(); }).then(function (p) {
+    if (p.display !== 'granted') return;
+    return LN.getPending().then(function (pend) {
+      var ids = (pend.notifications || []).map(function (n) { return { id: n.id }; });
+      return ids.length ? LN.cancel({ notifications: ids }) : null;
+    }).then(function () {
+      var list = MT.planNotifications(S.reminders).map(function (n) { return { id: n.id, title: n.title, body: n.body, schedule: { at: n.at, allowWhileIdle: true } }; });
+      if (S.settings.dailyCheck) {
+        var tm = (S.settings.dailyTime || '21:00').split(':');
+        list.push({ id: 1, title: 'Check your balances', body: 'Update Cash, Bank and eWallet so nothing goes missing.', schedule: { on: { hour: Number(tm[0]), minute: Number(tm[1]) }, repeats: true, allowWhileIdle: true } });
+      }
+      return list.length ? LN.schedule({ notifications: list }) : null;
+    });
+  }).catch(function () { });
+}
+
+/* ------------------------------------------------------------ PIN lock */
+var lockBuf = '', lockMode = 'enter', lockFirst = '', hiddenAt = 0;
+function sha(str) {
+  if (window.crypto && crypto.subtle) return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
+  var h = 5381; for (var i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0; return Promise.resolve('x' + h);
+}
+function drawDots() { $('#dots').innerHTML = [0, 1, 2, 3, 4, 5].slice(0, Math.max(4, lockBuf.length)).map(function (i) { return '<i class="' + (i < lockBuf.length ? 'f' : '') + '"></i>'; }).join(''); }
+function showLock(mode, msg) {
+  lockMode = mode; lockBuf = ''; lockFirst = ''; $('#lockMsg').textContent = msg || 'Enter your PIN';
+  $('#lock').classList.add('on'); drawDots();
+  var bio = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.BiometricAuth;
+  $('#bioBtn').style.display = (mode === 'enter' && S.settings.biometric && bio) ? 'block' : 'none';
+  if (mode === 'enter' && S.settings.biometric && bio) tryBio();
+}
+function hideLock() { $('#lock').classList.remove('on'); }
+function tryBio() {
+  var bio = Capacitor.Plugins.BiometricAuth;
+  bio.authenticate({ reason: 'Unlock Money Tracker', cancelTitle: 'Use PIN', allowDeviceCredential: false }).then(hideLock).catch(function () { });
+}
+function lockKey(k) {
+  if (k === 'del') lockBuf = lockBuf.slice(0, -1);
+  else if (lockBuf.length < 6) lockBuf += k;
+  drawDots();
+  if (k === 'ok') return lockSubmit();
+}
+function lockSubmit() {
+  if (lockBuf.length < 4) { $('#lockMsg').textContent = 'PIN needs 4 to 6 digits'; return; }
+  if (lockMode === 'enter') {
+    sha(S.settings.pinSalt + lockBuf).then(function (h) {
+      if (h === S.settings.pinHash) hideLock(); else { lockBuf = ''; drawDots(); $('#lockMsg').textContent = 'Wrong PIN, try again'; }
+    });
+  } else if (lockMode === 'new') { lockFirst = lockBuf; lockBuf = ''; lockMode = 'confirm'; drawDots(); $('#lockMsg').textContent = 'Type it again to confirm'; }
+  else if (lockMode === 'confirm') {
+    if (lockBuf !== lockFirst) { lockBuf = ''; lockFirst = ''; lockMode = 'new'; drawDots(); $('#lockMsg').textContent = 'They did not match. New PIN:'; return; }
+    var salt = MT.uid('s'), pin = lockBuf;
+    sha(salt + pin).then(function (h) { S.settings.pinSalt = salt; S.settings.pinHash = h; save(); hideLock(); render(); toast('PIN saved'); });
+  }
+}
+(function buildPad() {
+  var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'], h = '';
+  keys.forEach(function (k) { h += '<button data-pad="' + k + '">' + (k === 'del' ? '⌫' : k === 'ok' ? '✓' : k) + '</button>'; });
+  $('#pad').innerHTML = h;
+  $('#pad').addEventListener('click', function (e) { var b = e.target.closest('[data-pad]'); if (b) lockKey(b.getAttribute('data-pad')); });
+})();
+
+/* ------------------------------------------------------------ actions */
+var A = {
+  'tab': function (el) { UI.tab = el.getAttribute('data-v'); render(); $('#main').scrollTop = 0; },
+  'close-sheet': closeSheet,
+  'sync-now': function () { sync(false); },
+  'add': function (el) { openEntry('', { type: el.getAttribute('data-v') }); },
+  'transfer': openTransfer, 't-save': saveTransfer,
+  'tx': function (el) {
+    var id = el.getAttribute('data-v'), t = S.transactions.find(function (x) { return x.id === id; });
+    if (t && MT.isTransfer(t)) deleteTransfer(id); else openEntry(id);
+  },
+  'e-type': function (el) { readEntry(); E.type = el.getAttribute('data-v'); if (catsFor(E.type).indexOf(E.category) < 0) E.category = ''; drawEntry(); },
+  'e-cat': function (el) { readEntry(); E.category = el.getAttribute('data-v'); drawEntry(); },
+  'e-newcat': function () { readEntry(); addCategory(E.type, function (n) { E.category = n; drawEntry(); }); },
+  'e-save': saveEntry,
+  'e-del': function () { if (!confirm('Delete this entry?')) return; var t = S.transactions.find(function (x) { return x.id === E.id; }); if (t) { t.status = 'Deleted'; putTx(t); } closeSheet(); persist(); toast('Deleted'); },
+  'check': function (el) { openCheck(el.getAttribute('data-v')); },
+  'c-go': function (el) { runCheck(el.getAttribute('data-v')); },
+  'c-unknown': saveUnknown,
+  'c-income': function (el) { var a = S.accounts.find(function (x) { return x.id === el.getAttribute('data-v'); }); openEntry('', { type: 'In', amount: el.getAttribute('data-d'), account: a.name }); },
+  'c-fix': function (el) { var a = S.accounts.find(function (x) { return x.id === el.getAttribute('data-v'); }); UI.hist = { type: 'all', account: a.name, q: '', limit: 100 }; closeSheet(); UI.tab = 'history'; render(); },
+  'show-unknown': function () { UI.hist = { type: 'unknown', account: '', q: '', limit: 100 }; UI.tab = 'history'; render(); },
+  'hist-type': function (el) { UI.hist.type = el.getAttribute('data-v'); render(); },
+  'hist-more': function () { UI.hist.limit += 100; histList(); },
+  'rem-add': function () { openRemForm(''); }, 'rem-edit': function (el) { openRemForm(el.getAttribute('data-v')); }, 'r-save': saveReminder,
+  'r-cancel': function () { if (!confirm('Cancel this reminder?')) return; var r = S.reminders.find(function (x) { return x.id === RM.id; }); if (r) { r.status = 'Cancelled'; putRem(r); } closeSheet(); persist(); scheduleNotifications(); },
+  'rem-done': function (el) { openRemDone(el.getAttribute('data-v')); },
+  'rd-rec': function (el) { readRemDone(); RD.record = el.getAttribute('data-v') === '1'; drawRemDone(); },
+  'rd-cat': function (el) { readRemDone(); RD.category = el.getAttribute('data-v'); drawRemDone(); },
+  'rd-go': finishRemDone,
+  'rep': function (el) { UI.rep = el.getAttribute('data-v'); render(); },
+  'save-conn': function () { S.settings.url = $('#m-url').value.trim(); S.settings.token = $('#m-token').value.trim(); save(); UI.syncErr = ''; sync(false); },
+  'pin-set': function () { showLock('new', 'Choose a PIN (4 to 6 digits)'); $('#bioBtn').style.display = 'none'; },
+  'pin-off': function () { if (!confirm('Turn off the PIN lock?')) return; S.settings.pinHash = ''; S.settings.pinSalt = ''; S.settings.biometric = false; save(); render(); },
+  'bio-toggle': function () { S.settings.biometric = !S.settings.biometric; save(); render(); },
+  'bio': tryBio,
+  'daily-toggle': function () { S.settings.dailyCheck = !S.settings.dailyCheck; save(); render(); scheduleNotifications(); },
+  'acc-add': function () { openAccForm(''); }, 'acc-edit': function (el) { openAccForm(el.getAttribute('data-v')); }, 'a-save': function (el) { saveAcc(el.getAttribute('data-v')); },
+  'cat-add': function () { var t = confirm('Press OK for an expense category, Cancel for an income category.') ? 'Out' : 'In'; addCategory(t, function () { persist(); }); },
+  'cat-toggle': function (el) { var c = S.categories.find(function (x) { return x.name === el.getAttribute('data-v'); }); c.active = c.active === 'No' ? 'Yes' : 'No'; putCat(c); persist(); },
+  'w-connect': function () { closeSheet(); UI.tab = 'more'; render(); setTimeout(function () { var i = $('#m-url'); if (i) i.focus(); }, 100); },
+  'w-new': function () { closeSheet(); openSetup(); },
+  'install': function () { if (!deferredInstall) return; var d = deferredInstall; deferredInstall = null; d.prompt(); if (d.userChoice) d.userChoice.then(function () { render(); }); render(); },
+  'setup-save': saveSetup, 'setup-skip': function () { S.settings.setupDone = true; closeSheet(); persist({ noSync: true }); },
+  'reset': function () { if (!confirm('Erase everything on this phone? Entries not yet uploaded will be lost.')) return; if (!confirm('Really erase?')) return; localStorage.removeItem(KEY); S = fresh(); UI.tab = 'home'; render(); maybeSetup(); }
+};
+document.addEventListener('click', function (e) {
+  var el = e.target.closest('[data-act]');
+  if (!el) return;
+  var f = A[el.getAttribute('data-act')];
+  if (f) f(el, e);
+});
+document.addEventListener('input', function (e) {
+  if (e.target.id === 'h-q') { UI.hist.q = e.target.value; histList(); }
+});
+document.addEventListener('change', function (e) {
+  if (e.target.id === 'h-acc') { UI.hist.account = e.target.value; histList(); }
+  if (e.target.id === 'm-time') { S.settings.dailyTime = e.target.value || '21:00'; save(); scheduleNotifications(); }
+});
+
+/* ------------------------------------------------------------ lifecycle */
+window.addEventListener('online', function () { sync(true); });
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (S.settings.pinHash && hiddenAt && Date.now() - hiddenAt > 30000 && !$('#lock').classList.contains('on')) showLock('enter');
+  render(); sync(true);
+});
+setInterval(function () { if (!document.hidden) sync(true); }, 5 * 60 * 1000);
+var lastFocusSync = 0;
+window.addEventListener('focus', function () { if (Date.now() - lastFocusSync > 60000) { lastFocusSync = Date.now(); sync(true); } });
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall = e; if (UI.tab === 'more') render(); });
+window.addEventListener('appinstalled', function () { deferredInstall = null; if (UI.tab === 'more') render(); toast('Installed'); });
+document.addEventListener('keydown', function (e) {
+  if (!sheetOpen() || $('#lock').classList.contains('on')) return;
+  if (e.key === 'Escape') { closeSheet(); return; }
+  if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') {
+    var b = $('#sheetBody .primary');
+    if (b) { e.preventDefault(); b.click(); }
+  }
+});
+window.addEventListener('error', function (e) { toast('Something went wrong: ' + (e.message || 'error')); });
+try {
+  var Cap = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App;
+  if (Cap && Cap.addListener) Cap.addListener('backButton', function () {
+    if ($('#lock').classList.contains('on')) return;
+    if (sheetOpen()) closeSheet(); else if (UI.tab !== 'home') { UI.tab = 'home'; render(); } else if (Cap.minimizeApp) Cap.minimizeApp();
+  });
+} catch (e) { }
+
+render();
+if (S.settings.pinHash) showLock('enter');
+maybeSetup();
+scheduleNotifications();
+sync(true);
+try {
+  var isNative = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+  if ('serviceWorker' in navigator && !isNative && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(function () { });
+} catch (e) { }
+window.__MT_DEBUG = { get state() { return S; }, UI: UI, A: A, render: render };
+})();
+</script>
+</body>
+</html>
