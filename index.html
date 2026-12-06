@@ -711,16 +711,18 @@ function tryBio() {
   bio.authenticate({ reason: 'Unlock Money Tracker', cancelTitle: 'Use PIN', allowDeviceCredential: false }).then(hideLock).catch(function () { });
 }
 function lockKey(k) {
+  if (k === 'ok') return lockSubmit();
   if (k === 'del') lockBuf = lockBuf.slice(0, -1);
   else if (lockBuf.length < 6) lockBuf += k;
   drawDots();
-  if (k === 'ok') return lockSubmit();
 }
 function lockSubmit() {
   if (lockBuf.length < 4) { $('#lockMsg').textContent = 'PIN needs 4 to 6 digits'; return; }
   if (lockMode === 'enter') {
-    sha(S.settings.pinSalt + lockBuf).then(function (h) {
-      if (h === S.settings.pinHash) hideLock(); else { lockBuf = ''; drawDots(); $('#lockMsg').textContent = 'Wrong PIN, try again'; }
+    // The second hash accepts PINs saved by the first version of the app, which also counted the check button
+    Promise.all([sha(S.settings.pinSalt + lockBuf), sha(S.settings.pinSalt + lockBuf + 'ok')]).then(function (h) {
+      if (h[0] === S.settings.pinHash || h[1] === S.settings.pinHash) hideLock();
+      else { lockBuf = ''; drawDots(); $('#lockMsg').textContent = 'Wrong PIN, try again'; }
     });
   } else if (lockMode === 'new') { lockFirst = lockBuf; lockBuf = ''; lockMode = 'confirm'; drawDots(); $('#lockMsg').textContent = 'Type it again to confirm'; }
   else if (lockMode === 'confirm') {
@@ -808,6 +810,12 @@ var lastFocusSync = 0;
 window.addEventListener('focus', function () { if (Date.now() - lastFocusSync > 60000) { lastFocusSync = Date.now(); sync(true); } });
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall = e; if (UI.tab === 'more') render(); });
 window.addEventListener('appinstalled', function () { deferredInstall = null; if (UI.tab === 'more') render(); toast('Installed'); });
+document.addEventListener('keydown', function (e) { // type the PIN on a keyboard
+  if (!$('#lock').classList.contains('on') || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.length === 1 && e.key >= '0' && e.key <= '9') { e.preventDefault(); lockKey(e.key); }
+  else if (e.key === 'Backspace') { e.preventDefault(); lockKey('del'); }
+  else if (e.key === 'Enter') { e.preventDefault(); lockKey('ok'); }
+});
 document.addEventListener('keydown', function (e) {
   if (!sheetOpen() || $('#lock').classList.contains('on')) return;
   if (e.key === 'Escape') { closeSheet(); return; }
