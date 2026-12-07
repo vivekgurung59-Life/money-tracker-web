@@ -80,7 +80,14 @@
   function weekStart(ad) { return addDaysAd(ad, -weekdayOf(ad)); }
 
   var TRANSFER_IN = 'Transfer In', TRANSFER_OUT = 'Transfer Out', UNKNOWN = 'Unknown Expense';
+  var LOAN_TAKEN = 'Loan Taken', LOAN_RECOVERED = 'Loan Recovered', LOAN_GIVEN = 'Loan Given', LOAN_REPAID = 'Loan Repaid';
   function isTransfer(t) { return t.category === TRANSFER_IN || t.category === TRANSFER_OUT; }
+  // Money that moves but is not earned or spent: transfers between own accounts and loans.
+  // They change account balances, but are left out of income, expense and profit totals.
+  function isNeutral(t) {
+    var c = t.category;
+    return c === TRANSFER_IN || c === TRANSFER_OUT || c === LOAN_TAKEN || c === LOAN_RECOVERED || c === LOAN_GIVEN || c === LOAN_REPAID;
+  }
   function isActive(t) { return t.status !== 'Deleted'; }
   function activeTx(list) { return list.filter(isActive); }
 
@@ -108,7 +115,7 @@
   function periodTotals(txs, from, to) {
     var r = { in: 0, out: 0 };
     txs.forEach(function (t) {
-      if (!isActive(t) || isTransfer(t) || !inRange(t, from, to)) return;
+      if (!isActive(t) || isNeutral(t) || !inRange(t, from, to)) return;
       if (t.type === 'In') r.in += Number(t.amount); else r.out += Number(t.amount);
     });
     r.in = round2(r.in); r.out = round2(r.out); r.net = round2(r.in - r.out);
@@ -118,7 +125,7 @@
   function categoryBreakdown(txs, type, from, to) {
     var map = {};
     txs.forEach(function (t) {
-      if (!isActive(t) || isTransfer(t) || t.type !== type || !inRange(t, from, to)) return;
+      if (!isActive(t) || isNeutral(t) || t.type !== type || !inRange(t, from, to)) return;
       map[t.category] = (map[t.category] || 0) + Number(t.amount);
     });
     return Object.keys(map).map(function (k) { return { category: k, total: round2(map[k]) }; })
@@ -128,7 +135,7 @@
   function byBsMonth(txs) {
     var map = {};
     txs.forEach(function (t) {
-      if (!isActive(t) || isTransfer(t)) return;
+      if (!isActive(t) || isNeutral(t)) return;
       var key = t.bsMonth || bsMonthKey(adToBs(t.dateAD));
       if (!key) return;
       var o = map[key] || (map[key] = { month: key, in: 0, out: 0 });
@@ -149,6 +156,40 @@
 
   function needsSorting(txs) {
     return txs.filter(function (t) { return isActive(t) && t.category === UNKNOWN; });
+  }
+
+  /* ---------------------------------------------------------- to receive / to pay */
+  // Open reminders that carry an amount. "To Receive" = money others owe you, "To Pay" = money you owe.
+  function duesSummary(reminders, todayAd) {
+    var r = {
+      receive: 0, pay: 0, receiveOverdue: 0, payOverdue: 0, receiveCount: 0, payCount: 0, noAmount: 0,
+      net: 0, receivePeople: [], payPeople: []
+    };
+    var maps = { receive: {}, pay: {} };
+    reminders.forEach(function (x) {
+      if (x.status !== 'Open') return;
+      var side = x.direction === 'To Receive' ? 'receive' : (x.direction === 'To Pay' ? 'pay' : '');
+      if (!side) return;
+      var amt = Number(x.amount);
+      if (!(amt > 0)) { r.noAmount++; return; }
+      var overdue = !!(todayAd && x.dueAD && x.dueAD < todayAd);
+      r[side] += amt; r[side + 'Count']++;
+      if (overdue) r[side + 'Overdue'] += amt;
+      var name = String(x.person || '').trim().replace(/\s+/g, ' ') || 'No name';
+      var key = name.toLowerCase(); // "Ram Store" and "ram store" are the same person
+      var p = maps[side][key] || (maps[side][key] = { person: name, total: 0, count: 0, overdue: 0, nextDue: '' });
+      p.total += amt; p.count++;
+      if (overdue) p.overdue += amt;
+      if (x.dueAD && (!p.nextDue || x.dueAD < p.nextDue)) p.nextDue = x.dueAD;
+    });
+    ['receive', 'pay'].forEach(function (side) {
+      r[side] = round2(r[side]); r[side + 'Overdue'] = round2(r[side + 'Overdue']);
+      r[side + 'People'] = Object.keys(maps[side]).map(function (k) {
+        var p = maps[side][k]; p.total = round2(p.total); p.overdue = round2(p.overdue); return p;
+      }).sort(function (a, b) { return b.total - a.total; });
+    });
+    r.net = round2(r.receive - r.pay);
+    return r;
   }
 
   /* ---------------------------------------------------------- reminders */
@@ -221,7 +262,9 @@
     { name: 'Food & Groceries', type: 'Out', active: 'Yes' }, { name: 'Personal', type: 'Out', active: 'Yes' },
     { name: 'Ads & Professional Fees', type: 'Out', active: 'Yes' }, { name: 'Other', type: 'Out', active: 'Yes' },
     { name: UNKNOWN, type: 'Out', active: 'Yes' },
-    { name: TRANSFER_OUT, type: 'Out', active: 'Yes' }, { name: TRANSFER_IN, type: 'In', active: 'Yes' }
+    { name: TRANSFER_OUT, type: 'Out', active: 'Yes' }, { name: TRANSFER_IN, type: 'In', active: 'Yes' },
+    { name: LOAN_TAKEN, type: 'In', active: 'Yes' }, { name: LOAN_RECOVERED, type: 'In', active: 'Yes' },
+    { name: LOAN_GIVEN, type: 'Out', active: 'Yes' }, { name: LOAN_REPAID, type: 'Out', active: 'Yes' }
   ];
   var START_ACCOUNTS = [
     { id: 'acc-cash', name: 'Cash', type: 'Cash', holder: '', bank: '', last4: '', opening: 0, active: 'Yes' },
@@ -236,7 +279,8 @@
     bsString: bsString, bsMonthKey: bsMonthKey, bsLabel: bsLabel, bsMonthLabel: bsMonthLabel, bsWarning: bsWarning,
     todayAd: todayAd, nowIso: nowIso, uid: uid, round2: round2, weekStart: weekStart,
     TRANSFER_IN: TRANSFER_IN, TRANSFER_OUT: TRANSFER_OUT, UNKNOWN: UNKNOWN,
-    isTransfer: isTransfer, isActive: isActive, activeTx: activeTx,
+    LOAN_TAKEN: LOAN_TAKEN, LOAN_RECOVERED: LOAN_RECOVERED, LOAN_GIVEN: LOAN_GIVEN, LOAN_REPAID: LOAN_REPAID,
+    isTransfer: isTransfer, isNeutral: isNeutral, isActive: isActive, activeTx: activeTx, duesSummary: duesSummary,
     accountBalance: accountBalance, planBalanceCheck: planBalanceCheck,
     periodTotals: periodTotals, categoryBreakdown: categoryBreakdown, byBsMonth: byBsMonth,
     bsMonthRange: bsMonthRange, needsSorting: needsSorting,

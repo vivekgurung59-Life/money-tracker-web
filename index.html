@@ -133,6 +133,14 @@ function load() {
   return fresh();
 }
 var S = load();
+(function ensureLoanCategories() {
+  MT.START_CATEGORIES.forEach(function (c) {
+    if (/^Loan /.test(c.name) && !S.categories.some(function (x) { return x.name === c.name; })) {
+      var n = JSON.parse(JSON.stringify(c)); S.categories.push(n);
+      if (S.dirty && S.dirty.categories) S.dirty.categories[n.name] = ++S.counter;
+    }
+  });
+})();
 var deferredInstall = null;
 var UI = { tab: 'home', hist: { type: 'all', account: '', q: '', limit: 100 }, rep: 'month', syncErr: '', syncErrors: [], syncing: false };
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save on this phone'); } }
@@ -229,6 +237,23 @@ function monthRange() {
   var t = MT.todayAd(); return { from: t.slice(0, 8) + '01', to: t.slice(0, 8) + '31', label: 'This month' };
 }
 
+function duesCard() {
+  var d = MT.duesSummary(S.reminders, MT.todayAd());
+  var side = function (label, cls, amt, n, over) {
+    return '<div data-act="tab" data-v="reminders" style="cursor:pointer"><div class="mute small">' + label + '</div><div class="amt ' + cls + '" style="font-size:20px">' + money(amt) + '</div><div class="small mute">' + n + ' item' + (n === 1 ? '' : 's') + (over ? ' · <span class="out">' + money(over) + ' overdue</span>' : '') + '</div></div>';
+  };
+  return '<div class="card"><h3>To receive / To pay</h3><div class="two">' + side('To receive', 'in', d.receive, d.receiveCount, d.receiveOverdue) + side('To pay', 'out', d.pay, d.payCount, d.payOverdue) + '</div>' +
+    '<div class="row" style="margin-top:8px"><div class="l">Receive minus pay</div><div class="amt ' + (d.net < 0 ? 'out' : 'in') + '">' + money(d.net) + '</div></div>' +
+    (d.noAmount ? '<div class="small mute">' + d.noAmount + ' open reminder' + (d.noAmount === 1 ? ' has' : 's have') + ' no amount, so it is not counted.</div>' : '') +
+    (!d.receiveCount && !d.payCount && !d.noAmount ? '<div class="small mute">Add a reminder with an amount (To Receive or To Pay) and it is counted here.</div>' : '') + '</div>';
+}
+function peopleCard(title, list, cls) {
+  if (!list.length) return '';
+  return '<div class="card"><h3>' + title + '</h3>' + list.slice(0, 10).map(function (p) {
+    return '<div class="row"><div class="l"><div class="t">' + esc(p.person) + '</div><div class="s">' + p.count + ' item' + (p.count === 1 ? '' : 's') + (p.overdue ? ' · <span class="out">' + money(p.overdue) + ' overdue</span>' : '') + (p.nextDue ? ' · next ' + esc(dlabel(p.nextDue)) : '') + '</div></div><div class="amt ' + cls + '">' + money(p.total) + '</div></div>';
+  }).join('') + (list.length > 10 ? '<div class="small mute">+ ' + (list.length - 10) + ' more</div>' : '') + '</div>';
+}
+
 function viewHome() {
   var today = MT.todayAd(), wk = MT.weekStart(today), mr = monthRange();
   var accs = activeAccounts(), total = 0;
@@ -245,6 +270,7 @@ function viewHome() {
     '<div style="display:flex;justify-content:space-between"><button class="link" data-act="transfer">⇄ Move money between accounts</button></div>' +
     '<div class="card"><h3>Balances</h3>' + (accHtml || '<div class="empty">No accounts yet. Add one in More.</div>') +
     '<div class="row"><div class="l t">Total</div><div class="amt">' + money(total) + '</div></div></div>' +
+    duesCard() +
     '<div class="card"><h3>Money in / out</h3>' +
     '<div class="row"><div class="l">Today</div><div class="amt">' + inOut(tD) + '</div></div>' +
     '<div class="row"><div class="l">This week</div><div class="amt">' + inOut(tW) + '</div></div>' +
@@ -255,14 +281,14 @@ function viewHome() {
 }
 
 function txRow(t) {
-  var tr = MT.isTransfer(t), cls = tr ? 'mute' : (t.type === 'In' ? 'in' : 'out'), sign = t.type === 'In' ? '+' : '−';
+  var tr = MT.isNeutral(t), cls = tr ? 'mute' : (t.type === 'In' ? 'in' : 'out'), sign = t.type === 'In' ? '+' : '−';
   var sub = [t.person, t.note, t.account].filter(Boolean).join(' · ');
   return '<div class="row" data-act="tx" data-v="' + esc(t.id) + '"><div class="l"><div class="t">' + esc(t.category) + (t.category === MT.UNKNOWN ? ' <span class="warn small">needs sorting</span>' : '') + '</div><div class="s">' + esc(sub) + '</div></div><div class="amt ' + cls + '">' + sign + money(t.amount).replace('Rs ', '') + '</div></div>';
 }
 
 function viewHistory() {
   var H = UI.hist;
-  var chips = [['all', 'All'], ['In', 'In'], ['Out', 'Out'], ['unknown', 'Unknown'], ['transfer', 'Transfers']].map(function (c) { return '<button class="chip ' + (H.type === c[0] ? 'on' : '') + '" data-act="hist-type" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('');
+  var chips = [['all', 'All'], ['In', 'In'], ['Out', 'Out'], ['unknown', 'Unknown'], ['transfer', 'Transfers'], ['loan', 'Loans']].map(function (c) { return '<button class="chip ' + (H.type === c[0] ? 'on' : '') + '" data-act="hist-type" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('');
   var accSel = '<select id="h-acc" style="margin-top:8px"><option value="">All accounts</option>' + S.accounts.map(function (a) { return '<option value="' + esc(a.name) + '"' + (H.account === a.name ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + '</select>';
   return '<div class="chips" style="margin-top:8px">' + chips + '</div>' + accSel +
     '<input id="h-q" placeholder="Search person, note, category" value="' + esc(H.q) + '" style="margin-top:8px"><div id="histList"></div>';
@@ -275,6 +301,7 @@ function histList() {
     if (H.type === 'Out' && (t.type !== 'Out' || MT.isTransfer(t))) return false;
     if (H.type === 'unknown' && t.category !== MT.UNKNOWN) return false;
     if (H.type === 'transfer' && !MT.isTransfer(t)) return false;
+    if (H.type === 'loan' && !/^Loan /.test(t.category)) return false;
     if (H.account && t.account !== H.account) return false;
     if (q && (t.person + ' ' + t.note + ' ' + t.category + ' ' + t.account).toLowerCase().indexOf(q) < 0) return false;
     return true;
@@ -298,7 +325,9 @@ function remRow(r) {
 function viewReminders() {
   var open = S.reminders.filter(function (r) { return r.status === 'Open'; }).sort(function (a, b) { return a.dueAD < b.dueAD ? -1 : 1; });
   var done = S.reminders.filter(function (r) { return r.status === 'Done'; }).sort(function (a, b) { return a.dueAD < b.dueAD ? 1 : -1; }).slice(0, 8);
-  var h = '<button class="primary" style="margin-top:8px" data-act="rem-add">+ New reminder</button>';
+  var dd = MT.duesSummary(S.reminders, MT.todayAd());
+  var h = '<button class="primary" style="margin-top:8px" data-act="rem-add">+ New reminder</button>' + duesCard() +
+    peopleCard('Who owes you', dd.receivePeople, 'in') + peopleCard('Whom you owe', dd.payPeople, 'out');
   h += '<div class="card"><h3>Open</h3>' + (open.length ? open.map(remRow).join('') : '<div class="empty">No open reminders.</div>') + '</div>';
   if (done.length) h += '<div class="card"><h3>Recently done</h3>' + done.map(function (r) { return '<div class="row"><div class="l"><div class="t">' + esc(r.title) + '</div><div class="s">' + esc(dlabel(r.dueAD)) + (r.amount ? ' · ' + money(r.amount) : '') + '</div></div><span class="tag">done</span></div>'; }).join('') + '</div>';
   return h;
@@ -332,7 +361,7 @@ function viewReports() {
     '<div class="card"><h3>In vs Out by BS month</h3>' + (months.length ? months.map(function (m) {
       return '<div style="margin:10px 0"><div style="display:flex;justify-content:space-between"><b>' + esc(MT.bsMonthLabel(m.month)) + '</b><span class="small">' + inOut(m) + '</span></div><div class="bar"><i class="n" style="width:' + Math.max(2, Math.round(m.in / mmax * 100)) + '%"></i></div><div class="bar"><i class="o" style="width:' + Math.max(2, Math.round(m.out / mmax * 100)) + '%"></i></div></div>';
     }).join('') : '<div class="empty">No data yet.</div>') + '</div>' +
-    '<div class="mute small" style="padding:0 4px">Transfers between your own accounts are not counted as income or expense.</div>';
+    '<div class="mute small" style="padding:0 4px">Transfers between your own accounts and loans are not counted as income or expense.</div>';
   return h;
 }
 
@@ -390,6 +419,7 @@ function entryHtml() {
     '<label class="lbl">Account</label><select id="e-acc">' + accOptions(E.account) + '</select>' +
     '<label class="lbl">Date (BS)</label>' + bsPicker('e-date', E.ad) +
     '<label class="lbl">Person (optional)</label><input id="e-person" value="' + esc(E.person) + '" autocomplete="off">' +
+    (/^Loan /.test(E.category) ? '<div class="cap">Write who this is with (for example, wife or a store). It is used in "Who owes you" and "Whom you owe".</div>' : '') +
     '<label class="lbl">Note (optional)</label><input id="e-note" value="' + esc(E.note) + '" autocomplete="off">' +
     '<button class="primary" data-act="e-save">Save</button>' + (E.id ? '<button class="danger" data-act="e-del">Delete this entry</button>' : '');
 }
@@ -410,7 +440,16 @@ function saveEntry() {
   if (!E.ad) return toast('That date is not valid');
   putTx(buildTx({ id: E.id, created: E.created, dateAD: E.ad, type: E.type, amount: amt, category: E.category, account: E.account, person: E.person.trim(), note: E.note.trim() }));
   S.settings.lastAccount = E.account;
+  var isNew = !E.id, loanCat = E.category, loanWho = E.person.trim(), loanAmt = amt;
   closeSheet(); persist(); toast('Saved');
+  if (isNew && (loanCat === MT.LOAN_TAKEN || loanCat === MT.LOAN_GIVEN)) {
+    var taken = loanCat === MT.LOAN_TAKEN;
+    if (confirm((taken ? 'You took a loan' : 'You gave a loan') + (loanWho ? ' with ' + loanWho : '') + '. Add a reminder for ' + (taken ? 'paying it back' : 'getting it back') + '? Then it is counted in ' + (taken ? 'To pay' : 'To receive') + '.')) {
+      var d = new Date(); d.setDate(d.getDate() + 30);
+      var due = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+      setTimeout(function () { openRemForm('', { title: (taken ? 'Pay back ' : 'Get back from ') + (loanWho || 'loan'), direction: taken ? 'To Pay' : 'To Receive', amount: String(loanAmt), ad: due, person: loanWho, note: 'Loan' }); }, 350);
+    }
+  }
 }
 
 /* ------------------------------------------------------------ transfer */
@@ -493,10 +532,10 @@ function remFormHtml() {
     '<label class="lbl">Note (optional)</label><input id="r-note" value="' + esc(RM.note) + '" autocomplete="off">' +
     '<button class="primary" data-act="r-save">Save reminder</button>' + (RM.id ? '<button class="danger" data-act="r-cancel">Cancel this reminder</button>' : '');
 }
-function openRemForm(id) {
+function openRemForm(id, preset) {
   var r = id ? S.reminders.find(function (x) { return x.id === id; }) : null;
   RM = r ? { id: r.id, created: r.created, title: r.title, kind: r.kind, direction: r.direction, amount: r.amount == null ? '' : String(r.amount), ad: r.dueAD, repeat: r.repeat || 'None', person: r.person, note: r.note }
-    : { id: '', title: '', kind: 'Payment', direction: 'To Receive', amount: '', ad: MT.todayAd(), repeat: 'None', person: '', note: '' };
+    : Object.assign({ id: '', title: '', kind: 'Payment', direction: 'To Receive', amount: '', ad: MT.todayAd(), repeat: 'None', person: '', note: '' }, preset || {});
   openSheet(r ? 'Edit reminder' : 'New reminder', remFormHtml(), function () { initBsPicker('r-date'); });
 }
 function saveReminder() {
@@ -512,7 +551,7 @@ var RD = null;
 function openRemDone(id) {
   var r = S.reminders.find(function (x) { return x.id === id; });
   var type = r.direction === 'To Receive' ? 'In' : 'Out';
-  var cats = catsFor(type), def = r.direction === 'To Receive' ? 'Client Payment' : 'Other';
+  var cats = catsFor(type), def = /\bloan\b|borrow|repay/i.test(r.title + ' ' + r.note) ? (r.direction === 'To Receive' ? MT.LOAN_RECOVERED : MT.LOAN_REPAID) : (r.direction === 'To Receive' ? 'Client Payment' : 'Other');
   RD = { id: id, record: r.kind === 'Payment', type: type, category: cats.indexOf(def) >= 0 ? def : (cats[0] || ''), account: S.settings.lastAccount || (activeAccounts()[0] || {}).name };
   drawRemDone(r);
 }
@@ -542,6 +581,12 @@ function finishRemDone() {
     putTx(t); linked = t.id; S.settings.lastAccount = RD.account;
   }
   r.status = 'Done'; r.linkedEntry = linked; putRem(r);
+  if (RD.record && r.amount > 0 && num(RD.amount) > 0 && num(RD.amount) < r.amount) {
+    var left = MT.round2(r.amount - num(RD.amount));
+    if (confirm('You recorded ' + money(num(RD.amount)) + ' of ' + money(r.amount) + '. Keep the remaining ' + money(left) + ' as a new reminder?')) {
+      putRem({ id: MT.uid('rem'), title: r.title, kind: r.kind, direction: r.direction, amount: left, dueAD: r.dueAD, dueBS: r.dueBS, repeat: 'None', person: r.person, note: r.note, status: 'Open', linkedEntry: '', created: MT.nowIso() });
+    }
+  }
   var nd = MT.nextDue(r.dueAD, r.repeat);
   if (nd) {
     var b = MT.adToBs(nd), now = MT.nowIso();
